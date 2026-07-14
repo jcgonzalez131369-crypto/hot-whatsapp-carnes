@@ -3,7 +3,6 @@
 
 const express = require("express");
 const twilio = require("twilio");
-const fetch = require("node-fetch");
 
 const app = express();
 app.use(express.urlencoded({ extended: false }));
