@@ -197,7 +197,20 @@ app.post("/webhook", async (req, res) => {
       from: TWILIO_WHATSAPP_NUMBER,
       to: numeroCliente,
       body: respuesta,
-    });
+    });// Guardar en Google Apps Script
+await fetch(process.env.GOOGLE_APPS_SCRIPT_URL, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    postData: {
+      contents: JSON.stringify({
+        numeroCliente: numeroCliente,
+        mensajeCliente: mensajeCliente,
+        respuestaBot: respuesta
+      })
+    }
+  })
+});
 
     console.log(`Respuesta enviada a ${numeroCliente}: ${respuesta}`);
   } catch (err) {
