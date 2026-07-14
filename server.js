@@ -61,7 +61,7 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
 
     if (!response.ok) {
       console.error("Error de Anthropic:", data);
-      return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 094 4645.";
+      return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 409 4645.";
     }
 
     return data.content[0].text;
@@ -102,7 +102,7 @@ app.post("/webhook", async (req, res) => {
           mensajeCliente,
           respuestaBot: respuesta
         })
-      }).catch(() => {});
+      }).catch((err) => console.error("Google Apps Script error:", err));
     }
   } catch (err) {
     console.error("Error procesando mensaje:", err);
