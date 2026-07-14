@@ -198,7 +198,8 @@ app.post("/webhook", async (req, res) => {
       to: numeroCliente,
       body: respuesta,
     });// Guardar en Google Apps Script
-await fetch(process.env.GOOGLE_APPS_SCRIPT_URL, {
+// Guardar en Google Apps Script (sin bloquear)
+fetch(process.env.GOOGLE_APPS_SCRIPT_URL, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -209,15 +210,7 @@ await fetch(process.env.GOOGLE_APPS_SCRIPT_URL, {
         respuestaBot: respuesta
       })
     }
-  })
 });
-
-    console.log(`Respuesta enviada a ${numeroCliente}: ${respuesta}`);
-  } catch (err) {
-    console.error("Error procesando mensaje:", err);
-  }
-});
-
 // Endpoint simple para verificar que el servidor está vivo
 app.get("/", (req, res) => {
   res.send("Bot de Central de Carnes activo.");
