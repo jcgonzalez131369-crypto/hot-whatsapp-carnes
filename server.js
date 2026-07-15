@@ -72,11 +72,10 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
 }
 
 // Webhook de Twilio para recibir mensajes
-app.post("/webhook", async (req, res) => {
-  const numeroCliente = req.body.From;
-  const mensajeCliente = req.body.Body;
-
-  console.log(`Mensaje de ${numeroCliente}: ${mensajeCliente}`);
+app.post("/webhook", (req, res) => {
+  console.log("=== WEBHOOK RECIBIDO ===");
+  console.log("Body:", JSON.stringify(req.body, null, 2));
+  // resto del código...
 
   // Responder rápido a Twilio para que no marque timeout
   res.status(200).send("<Response></Response>");
