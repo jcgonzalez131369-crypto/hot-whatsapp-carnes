@@ -72,7 +72,7 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
 }
 
 // Webhook de Twilio para recibir mensajes
-app.post("/webhook", (req, res) => {
+app.post("/webhook", async (req, res) => {
   console.log("=== WEBHOOK RECIBIDO ===");
   console.log("Body:", JSON.stringify(req.body, null, 2));
   // resto del código...
