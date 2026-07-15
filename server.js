@@ -125,17 +125,7 @@ const numeroCliente = req.body.From;
       } catch (err) {
         console.error("Google Apps Script error:", err);
       }
-    }Guardar en Google Apps Script (sin bloquear)
-    if (GOOGLE_APPS_SCRIPT_URL) {
-      fetch(GOOGLE_APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          numeroCliente,
-          mensajeCliente,
-          respuestaBot: respuesta
-        })
-      }).catch((err) => console.error("Google Apps Script error:", err));
+    
     }
   } catch (err) {
     console.error("Error procesando mensaje:", err);
