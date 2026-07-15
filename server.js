@@ -101,7 +101,17 @@ const numeroCliente = req.body.From;
 
   // Procesar mensaje y generar respuesta
   try {
-    const respuesta = await preguntarClaude(numeroCliente, mensajeCliente);
+   
+
+// Detectar si es un pedido
+    const palabrasClave = ['compra', 'pedir', 'orden', 'pedido', 'quiero', 'necesito', 'manda'];
+    const esPedido = palabrasClave.some(palabra => mensajeCliente.toLowerCase().includes(palabra));
+    
+    if (esPedido) {
+      console.log("Detectar si es un pedido");
+      await alertarGerente(numeroCliente, mensajeCliente);
+    }
+ const respuesta = await preguntarClaude(numeroCliente, mensajeCliente);
 
     // Enviar a WhatsApp
     await twilioClient.messages.create({
