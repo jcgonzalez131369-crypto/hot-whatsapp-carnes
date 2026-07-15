@@ -17,6 +17,18 @@ const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 const twilioClient = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
 
 // PROMPT MAESTRO – aquí va la lógica de Central de Carnes
+async function alertarGerente(numeroCliente, mensajeCliente) {
+  try {
+    await twilioClient.messages.create({
+      from: TWILIO_WHATSAPP_NUMBER,
+      to: "+5214424096645",
+      body: `🔔 NUEVO PEDIDO\n\nCliente: ${numeroCliente}\nMensaje: ${mensajeCliente}`
+    });
+    console.log("Alerta gerente enviada");
+  } catch (err) {
+    console.error("Error alertando gerente:", err);
+  }
+}
 const SYSTEM_PROMPT = `Eres el asistente de Central de Carnes Junípero, Querétaro, México.
 
 INFORMACIÓN: Fray Junípero No 40 KM 7 Local 5 La Pradera El Marqués Qro | WhatsApp 442 409 4645 | Lunes-sábado 8am-6pm Domingo 8am-5pm solo recogida | Domicilio lunes-sábado radio 6km
