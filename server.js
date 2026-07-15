@@ -75,7 +75,9 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
 app.post("/webhook", async (req, res) => {
   console.log("=== WEBHOOK RECIBIDO ===");
   console.log("Body:", JSON.stringify(req.body, null, 2));
-  // resto del código...
+  
+const numeroCliente = req.body.From;
+  const mensajeCliente = req.body.Body;// resto del código...
 
   // Responder rápido a Twilio para que no marque timeout
   res.status(200).send("<Response></Response>");
