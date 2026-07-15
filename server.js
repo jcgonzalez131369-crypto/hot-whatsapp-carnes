@@ -67,7 +67,7 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
     return data.content[0].text;
   } catch (err) {
     console.error("Error llamando a Claude:", err);
-    return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 094 4645.";
+    return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 409 4645.";
   }
 }
 
