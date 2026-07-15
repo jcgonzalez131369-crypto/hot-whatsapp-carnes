@@ -110,7 +110,23 @@ const numeroCliente = req.body.From;
       body: respuesta,
     });
 
-    // Guardar en Google Apps Script (sin bloquear)
+    // // Guardar en Google Apps Script (bloqueando)
+    if (GOOGLE_APPS_SCRIPT_URL) {
+      try {
+        await fetch(GOOGLE_APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            numeroCliente,
+            mensajeCliente,
+            respuestaBot: respuesta
+          })
+        });
+        console.log("Datos guardados en Google Apps Script");
+      } catch (err) {
+        console.error("Google Apps Script error:", err);
+      }
+    }Guardar en Google Apps Script (sin bloquear)
     if (GOOGLE_APPS_SCRIPT_URL) {
       fetch(GOOGLE_APPS_SCRIPT_URL, {
         method: "POST",
