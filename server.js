@@ -110,7 +110,6 @@ const numeroCliente = req.body.From;
       body: respuesta,
     });
 
-    // // Guardar en Google Apps Script (bloqueando)
     if (GOOGLE_APPS_SCRIPT_URL) {
       try {
         await fetch(GOOGLE_APPS_SCRIPT_URL, {
