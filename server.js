@@ -104,7 +104,11 @@ const numeroCliente = req.body.From;
    
 
 // Detectar si es un pedido
-    const palabrasClave = ['compra', 'pedir', 'orden', 'pedido', 'quiero', 'necesito', 'manda'];
+    if (!mensajeCliente) {
+      console.log("Mensaje vacío, ignorando");
+      return;
+    }
+const palabrasClave = ['compra', 'pedir', 'orden', 'pedido', 'quiero', 'necesito', 'manda'];
     const esPedido = palabrasClave.some(palabra => mensajeCliente.toLowerCase().includes(palabra));
     
     if (esPedido) {
