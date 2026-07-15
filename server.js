@@ -21,7 +21,7 @@ async function alertarGerente(numeroCliente, mensajeCliente) {
   try {
     await twilioClient.messages.create({
       from: TWILIO_WHATSAPP_NUMBER,
-      to: "+5214424096645",
+      to: "whatsapp:+5214424094645",
       body: `🔔 NUEVO PEDIDO\n\nCliente: ${numeroCliente}\nMensaje: ${mensajeCliente}`
     });
     console.log("Alerta gerente enviada");
