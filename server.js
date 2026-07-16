@@ -50,7 +50,9 @@ POLLO: Alita brasileña $73 | Alita marinada $104 | Boneless $113 | Medallón po
 
 VARIOS: Chicharrón $225 bolsa | Carbón $74 | Chuleta ahumada barra $97 | Chuleta paq $107 | Dedos queso $162 | Espaldilla cordero $188 | Hamburguesa arrachera $333 bolsa | Longaniza $73 | Manteca $68 | Manteca cubeta $833 | Papas francesa 1/4 $43 | Papas francesa 3/8 $43 | Papa res preparada $57 | Papas gajo $1 | Pastor $125 | Puntas tocino $101 | Top sirloin $377 | Tocino $11 | Tortillas $38 pz
 
-Precio preguntado: solo menudeo, formato "Alita brasileña: $73/kg" sin separadores | No disponible: ofrece similares o "Llama 442 409 4645" | Domicilio lunes-sábado radio 6km | Domingo solo recogida | Siempre amable directo`;
+Precio preguntado: solo menudeo, formato "Alita brasileña: $73/kg" sin separadores | No disponible: ofrece similares o "Llama 442 409 4645" | Domicilio lunes-sábado radio 6km | Domingo solo recogida | Siempre amable directo
+
+CONFIRMACIÓN DE PEDIDO: Si el cliente confirma que quiere comprar productos específicos (ya eligió qué y cuánto, y da a entender que quiere proceder), agrega al final de tu respuesta, en su propia línea, la etiqueta exacta [PEDIDO_CONFIRMADO]. Si el cliente solo pregunta precios, disponibilidad, horarios u otra información sin confirmar compra, NO agregues la etiqueta.`;
 
 async function preguntarClaude(numeroCliente, mensajeCliente) {
   try {
@@ -101,21 +103,19 @@ const numeroCliente = req.body.From;
 
   // Procesar mensaje y generar respuesta
   try {
-   
-
-// Detectar si es un pedido
     if (!mensajeCliente) {
       console.log("Mensaje vacío, ignorando");
       return;
     }
-const palabrasClave = ['compra', 'pedir', 'orden', 'pedido', 'quiero', 'necesito', 'manda'];
-    const esPedido = palabrasClave.some(palabra => mensajeCliente.toLowerCase().includes(palabra));
-    
-    if (esPedido) {
-      console.log("Detectar si es un pedido");
+
+    let respuesta = await preguntarClaude(numeroCliente, mensajeCliente);
+
+    const esPedidoConfirmado = respuesta.includes("[PEDIDO_CONFIRMADO]");
+    if (esPedidoConfirmado) {
+      respuesta = respuesta.replace("[PEDIDO_CONFIRMADO]", "").trim();
+      console.log("Pedido confirmado por el cliente");
       await alertarGerente(numeroCliente, mensajeCliente);
     }
- const respuesta = await preguntarClaude(numeroCliente, mensajeCliente);
 
     // Enviar a WhatsApp
     await twilioClient.messages.create({
