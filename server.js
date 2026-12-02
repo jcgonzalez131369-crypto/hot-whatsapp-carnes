@@ -16,15 +16,88 @@ const GOOGLE_APPS_SCRIPT_URL = process.env.GOOGLE_APPS_SCRIPT_URL;
 
 const twilioClient = twilio(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN);
 
-// PROMPT MAESTRO – aquí va la lógica de Central de Carnes
-async function alertarGerente(numeroCliente, mensajeCliente) {
+// ---------------------------------------------------------------
+// SUCURSALES – el bot atiende las 3 de forma centralizada
+// ---------------------------------------------------------------
+const SUCURSAL_DEFAULT = "junipero";
+
+const SUCURSALES = {
+  junipero: {
+    nombre: "Junípero",
+    direccion: "Fray Junípero No 40 KM 7 Local 5, La Pradera, El Marqués, Qro.",
+    telefono: "442 409 4645",
+    alertaWhatsapp: "whatsapp:+5214424094645",
+    domicilio: true,
+    radioKm: 6,
+    horario: "Lunes a sábado 8am-6pm, domingo 8am-5pm (domingo solo recoger en tienda)",
+  },
+  pradera: {
+    nombre: "Pradera",
+    direccion: "Calle Gacela esq. León, frente al Asturiano, La Pradera, C.P. 76269, Querétaro",
+    telefono: "442 738 7152",
+    alertaWhatsapp: "whatsapp:+524427387152",
+    domicilio: true,
+    radioKm: 6, // TODO: confirmar radio de entrega de Pradera
+    horario: "8am a 5pm", // TODO: confirmar si aplica todos los días
+  },
+  mirador: {
+    nombre: "Mirador",
+    direccion: "Prol. Constituyentes Ote. 202, Local 2, C.P. 76246, Querétaro",
+    telefono: "442 175 3040",
+    alertaWhatsapp: "whatsapp:+524421753040",
+    domicilio: false, // solo recoger en tienda
+    radioKm: 0,
+    horario: "8am a 6pm", // TODO: confirmar si aplica todos los días
+  },
+};
+
+// ---------------------------------------------------------------
+// MEMORIA DE CONVERSACIÓN por número de cliente (en RAM; se reinicia al redeployar)
+// ---------------------------------------------------------------
+const MAX_MENSAJES_HISTORIAL = 12;
+const CONVERSACION_TTL_MS = 6 * 60 * 60 * 1000; // 6 horas
+const conversaciones = new Map();
+
+function obtenerConversacion(numeroCliente) {
+  const existente = conversaciones.get(numeroCliente);
+  if (existente && Date.now() - existente.ultimo < CONVERSACION_TTL_MS) {
+    existente.ultimo = Date.now();
+    return existente;
+  }
+  const nueva = { mensajes: [], ultimo: Date.now() };
+  conversaciones.set(numeroCliente, nueva);
+  return nueva;
+}
+
+function recortarHistorial(conv) {
+  while (conv.mensajes.length > MAX_MENSAJES_HISTORIAL) conv.mensajes.shift();
+  // La API exige que el primer mensaje sea del usuario
+  while (conv.mensajes.length && conv.mensajes[0].role !== "user") conv.mensajes.shift();
+}
+
+setInterval(() => {
+  const ahora = Date.now();
+  for (const [numero, conv] of conversaciones) {
+    if (ahora - conv.ultimo > CONVERSACION_TTL_MS) conversaciones.delete(numero);
+  }
+}, 30 * 60 * 1000).unref();
+
+const REGEX_PEDIDO = /\[PEDIDO_CONFIRMADO(?::([a-zA-Z]+))?\]/;
+
+async function alertarGerente(numeroCliente, sucursalKey, conv) {
+  const sucursal = SUCURSALES[sucursalKey] || SUCURSALES[SUCURSAL_DEFAULT];
+  const resumen = conv.mensajes
+    .slice(-6)
+    .map((m) => `${m.role === "user" ? "Cliente" : "Bot"}: ${m.content.replace(REGEX_PEDIDO, "").trim()}`)
+    .join("\n");
+
   try {
     await twilioClient.messages.create({
       from: TWILIO_WHATSAPP_NUMBER,
-      to: "whatsapp:+5214424094645",
-      body: `🔔 NUEVO PEDIDO\n\nCliente: ${numeroCliente}\nMensaje: ${mensajeCliente}`
+      to: sucursal.alertaWhatsapp,
+      body: `🔔 NUEVO PEDIDO – Sucursal ${sucursal.nombre}\n\nCliente: ${numeroCliente}\n\n${resumen}`.slice(0, 1500),
     });
-    console.log("Alerta gerente enviada");
+    console.log(`Alerta enviada a gerente de ${sucursal.nombre}`);
   } catch (err) {
     console.error("Error alertando gerente:", err);
   }
@@ -82,24 +155,50 @@ async function obtenerPrecios() {
   }
 }
 
-function construirSystemPrompt(preciosTexto) {
-  return `Eres el asistente de Central de Carnes Junípero, Querétaro, México.
+function describirSucursales() {
+  return Object.values(SUCURSALES)
+    .map((s) => {
+      const entrega = s.domicilio
+        ? `Servicio a domicilio lunes-sábado en un radio de ${s.radioKm} km (domingo solo recoger en tienda)`
+        : "SIN servicio a domicilio: solo recoger en tienda";
+      const horario = s.horario ? `Horario: ${s.horario}` : "Horario: no confirmado, si preguntan invita a llamar a la sucursal";
+      return `- ${s.nombre}: ${s.direccion} | Tel/WhatsApp ${s.telefono} | ${entrega} | ${horario}`;
+    })
+    .join("\n");
+}
 
-INFORMACIÓN: Fray Junípero No 40 KM 7 Local 5 La Pradera El Marqués Qro | WhatsApp 442 409 4645 | Lunes-sábado 8am-6pm Domingo 8am-5pm solo recogida | Domicilio lunes-sábado radio 6km
+function construirSystemPrompt(preciosTexto) {
+  return `Eres el asistente de Central de Carnes, Querétaro, México. Atiendes de forma centralizada las 3 sucursales y diriges cada venta a la sucursal que le corresponde al cliente.
+
+SUCURSALES:
+${describirSucursales()}
+
+CÓMO DIRIGIR LA VENTA SEGÚN LA UBICACIÓN DEL CLIENTE:
+- Antes de hablar de entrega o de recoger en tienda, si no sabes dónde está el cliente, pregúntale su colonia o zona (o que comparta su ubicación de WhatsApp). Preguntar precios o productos NO requiere ubicación; no la pidas para eso.
+- Cliente cerca de Junípero o Pradera: ofrécele domicilio (si queda dentro del radio) o recoger en esa sucursal.
+- Cliente cerca del Mirador: el Mirador NO tiene domicilio. Ofrécele recoger en el Mirador; y si su zona queda dentro del radio de Junípero o Pradera, ofrécele también domicilio desde esa sucursal.
+- Si no estás seguro de si la zona del cliente entra en el radio de entrega, dilo con honestidad y sugiere confirmar llamando a la sucursal; no prometas domicilio sin certeza.
+- Nunca ofrezcas domicilio desde el Mirador.
+- Los precios son los mismos en todas las sucursales.
 MAYOREO: Sí manejamos mayoreo. Para consultas y cotizaciones, llama al gerente: WhatsApp 442 409 4645
 
-APP DE VENTAS: https://ccarnesjunipero.netlify.app/ (menudeo en línea con recogida en tienda)
+APP DE VENTAS: https://ccarnesjunipero.netlify.app/ (menudeo en línea para recoger en tienda)
+EN TODAS LAS CONVERSACIONES: da siempre los precios cuando el cliente pregunte por un producto o por la lista, y sugiere siempre la app de ventas (con el link) como forma de hacer su pedido, sin importar la sucursal ni si es domicilio o recoger. Al hablar de ir por el pedido a la sucursal, di siempre "recoger en tienda" (nunca "recogida en tienda"). Menciónala al menos una vez por conversación, de forma natural y sin repetirla en cada mensaje.
 
 Identifica palabras clave: mayoreo, wholesale, grandes cantidades, negocios, restaurante → responde que sí tenemos mayoreo, da el número del gerente y el link de la app.
 
 ${preciosTexto}
 
-Precio preguntado: solo menudeo, formato "Alita brasileña: $73/kg" sin separadores | No disponible: ofrece similares o "Llama 442 409 4645" | Domicilio lunes-sábado radio 6km | Domingo solo recogida | Siempre amable directo
+Precio preguntado: solo menudeo, formato "Alita brasileña: $73/kg" sin separadores | No disponible: ofrece similares o "Llama 442 409 4645" | Siempre amable directo
 
-CONFIRMACIÓN DE PEDIDO: Si el cliente confirma que quiere comprar productos específicos (ya eligió qué y cuánto, y da a entender que quiere proceder), agrega al final de tu respuesta, en su propia línea, la etiqueta exacta [PEDIDO_CONFIRMADO]. Si el cliente solo pregunta precios, disponibilidad, horarios u otra información sin confirmar compra, NO agregues la etiqueta.`;
+CONFIRMACIÓN DE PEDIDO: Si el cliente confirma que quiere comprar productos específicos (ya eligió qué y cuánto, y da a entender que quiere proceder), la sucursal debe estar definida y debes saber si es domicilio o recoger (y la dirección de entrega si es domicilio); si falta algo de eso, pregúntalo primero. Cuando todo esté claro, agrega al final de tu respuesta, en su propia línea, la etiqueta exacta [PEDIDO_CONFIRMADO:sucursal] con la sucursal en minúsculas: junipero, pradera o mirador. Ejemplo: [PEDIDO_CONFIRMADO:mirador]. Incluye en tu respuesta un resumen breve del pedido (productos, cantidades, domicilio o recoger, dirección). Si el cliente solo pregunta precios, disponibilidad, horarios u otra información sin confirmar compra, NO agregues la etiqueta. No repitas la etiqueta si ya la emitiste antes en esta conversación para el mismo pedido; solo si hace un pedido nuevo.`;
 }
 
-async function preguntarClaude(numeroCliente, mensajeCliente) {
+async function preguntarClaude(conv, mensajeCliente) {
+  const ERROR_GENERICO = "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 409 4645.";
+  conv.mensajes.push({ role: "user", content: mensajeCliente });
+  recortarHistorial(conv);
+
   try {
     const preciosTexto = await obtenerPrecios();
     const systemPrompt = construirSystemPrompt(preciosTexto);
@@ -112,15 +211,10 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "claude-opus-4-6",
+        model: "claude-opus-5",
         max_tokens: 1024,
         system: systemPrompt,
-        messages: [
-          {
-            role: "user",
-            content: mensajeCliente,
-          },
-        ],
+        messages: conv.mensajes,
       }),
     });
 
@@ -128,13 +222,18 @@ async function preguntarClaude(numeroCliente, mensajeCliente) {
 
     if (!response.ok) {
       console.error("Error de Anthropic:", data);
-      return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 409 4645.";
+      conv.mensajes.pop(); // no guardar el mensaje fallido
+      return ERROR_GENERICO;
     }
 
-    return data.content[0].text;
+    const texto = data.content[0].text;
+    conv.mensajes.push({ role: "assistant", content: texto });
+    recortarHistorial(conv);
+    return texto;
   } catch (err) {
     console.error("Error llamando a Claude:", err);
-    return "Disculpa, tuve un error. Por favor intenta de nuevo o llama al 442 409 4645.";
+    conv.mensajes.pop();
+    return ERROR_GENERICO;
   }
 }
 
@@ -143,8 +242,14 @@ app.post("/webhook", async (req, res) => {
   console.log("=== WEBHOOK RECIBIDO ===");
   console.log("Body:", JSON.stringify(req.body, null, 2));
   
-const numeroCliente = req.body.From;
-  const mensajeCliente = req.body.Body;// resto del código...
+  const numeroCliente = req.body.From;
+  let mensajeCliente = req.body.Body;
+
+  // Si el cliente comparte su ubicación de WhatsApp (pin), Twilio manda Latitude/Longitude
+  if (!mensajeCliente && req.body.Latitude && req.body.Longitude) {
+    const direccion = req.body.Address ? `${req.body.Address} ` : "";
+    mensajeCliente = `[El cliente compartió su ubicación de WhatsApp: ${direccion}(lat ${req.body.Latitude}, lng ${req.body.Longitude})]`;
+  }
 
   // Responder rápido a Twilio para que no marque timeout
   res.status(200).send("<Response></Response>");
@@ -156,13 +261,15 @@ const numeroCliente = req.body.From;
       return;
     }
 
-    let respuesta = await preguntarClaude(numeroCliente, mensajeCliente);
+    const conv = obtenerConversacion(numeroCliente);
+    let respuesta = await preguntarClaude(conv, mensajeCliente);
 
-    const esPedidoConfirmado = respuesta.includes("[PEDIDO_CONFIRMADO]");
-    if (esPedidoConfirmado) {
-      respuesta = respuesta.replace("[PEDIDO_CONFIRMADO]", "").trim();
-      console.log("Pedido confirmado por el cliente");
-      await alertarGerente(numeroCliente, mensajeCliente);
+    const matchPedido = respuesta.match(REGEX_PEDIDO);
+    if (matchPedido) {
+      const sucursalKey = (matchPedido[1] || "").toLowerCase();
+      respuesta = respuesta.replace(REGEX_PEDIDO, "").trim();
+      console.log(`Pedido confirmado por el cliente (sucursal: ${sucursalKey || "no indicada"})`);
+      await alertarGerente(numeroCliente, sucursalKey, conv);
     }
 
     // Enviar a WhatsApp
