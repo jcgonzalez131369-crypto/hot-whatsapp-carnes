@@ -211,7 +211,7 @@ async function preguntarClaude(conv, mensajeCliente) {
         "content-type": "application/json",
       },
       body: JSON.stringify({
-        model: "claude-opus-5",
+        model: "claude-opus-4-6",
         max_tokens: 1024,
         system: systemPrompt,
         messages: conv.mensajes,
@@ -226,7 +226,19 @@ async function preguntarClaude(conv, mensajeCliente) {
       return ERROR_GENERICO;
     }
 
-    const texto = data.content[0].text;
+    // Tomar solo los bloques de texto (la respuesta puede traer otros tipos de bloque primero)
+    const texto = (Array.isArray(data.content) ? data.content : [])
+      .filter((b) => b.type === "text" && b.text)
+      .map((b) => b.text)
+      .join("\n")
+      .trim();
+
+    if (!texto) {
+      console.error("Respuesta de Anthropic sin texto:", JSON.stringify(data));
+      conv.mensajes.pop();
+      return ERROR_GENERICO;
+    }
+
     conv.mensajes.push({ role: "assistant", content: texto });
     recortarHistorial(conv);
     return texto;
