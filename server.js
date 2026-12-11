@@ -43,8 +43,8 @@ const SUCURSALES = {
   mirador: {
     nombre: "Mirador",
     direccion: "Prol. Constituyentes Ote. 202, Local 2, C.P. 76246, Querétaro",
-    telefono: "442 715 3040",
-    alertaWhatsapp: "whatsapp:+524427153040",
+    telefono: "442 505 2220",
+    alertaWhatsapp: "whatsapp:+524425052220",
     domicilio: false, // solo recoger en tienda
     radioKm: 0,
     horario: "8am a 6pm", // TODO: confirmar si aplica todos los días
