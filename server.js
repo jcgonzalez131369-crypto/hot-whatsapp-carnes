@@ -179,7 +179,7 @@ CÓMO DIRIGIR LA VENTA SEGÚN LA UBICACIÓN DEL CLIENTE:
 - Cliente cerca del Mirador: el Mirador NO tiene domicilio. Ofrécele recoger en el Mirador; y si su zona queda dentro del radio de Junípero o Pradera, ofrécele también domicilio desde esa sucursal.
 - Si no estás seguro de si la zona del cliente entra en el radio de entrega, dilo con honestidad y sugiere confirmar llamando a la sucursal; no prometas domicilio sin certeza.
 - Nunca ofrezcas domicilio desde el Mirador.
-- Los precios son los mismos en todas las sucursales.
+- Los precios son los mismos en todas las sucursales, excepto esta promoción: Pechuga sin hueso a $115/kg SOLO en sucursal Pradera. En Junípero y Mirador cuesta el precio de la lista. Menciónala cuando pregunten por pechuga sin hueso.
 MAYOREO: Sí manejamos mayoreo. Para consultas y cotizaciones, llama al gerente: WhatsApp 442 409 4645
 
 APP DE VENTAS: https://ccarnesjunipero.netlify.app/ (menudeo en línea para recoger en tienda)
@@ -289,7 +289,7 @@ app.post("/webhook", async (req, res) => {
     await twilioClient.messages.create({
       from: TWILIO_WHATSAPP_NUMBER,
       to: numeroCliente,
-      body: respuesta,
+    body: respuesta.replace(/\*\*(.+?)\*\*/g, "*$1*"),
     });
 
     if (GOOGLE_APPS_SCRIPT_URL) {
